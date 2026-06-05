@@ -16,12 +16,19 @@ Coruscant, the world city, the ecumenopolis, capital of the Old Republic. And al
 Coruscant uses `pixi` for environment management and editable installation.
 To create the environment and register the default Jupyter kernel, run
 ```bash
+pixi install
 pixi run setup
 ```
 
 To enter the environment interactively, run
 ```bash
 pixi shell
+```
+
+`pixi run setup` performs `pip install -e .` and registers the default kernel (`coruscant`).
+For manual kernel registration, use:
+```bash
+pixi run python -m ipykernel install --user --name coruscant --display-name "coruscant"
 ```
 
 ### Format:
@@ -45,5 +52,16 @@ pixi run format-check
 To run the tests, use
 ```bash
 pixi run test
+```
+
+Common commands:
+
+```bash
+pixi run setup
+pixi run reset-lock
+pixi run test
+pixi run format
+pixi run format-check
+pixi shell
 ```
 

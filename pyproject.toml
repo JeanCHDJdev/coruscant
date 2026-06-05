@@ -77,7 +77,11 @@ coruscant = { path = ".", editable = true, extras = ["dev"] }
 
 [tool.pixi.tasks.setup]
 cmd = "bash setup.sh"
-description = "Register the default coruscant Jupyter kernel"
+description = "Install coruscant in editable mode and register the default Jupyter kernel"
+
+[tool.pixi.tasks.reset-lock]
+cmd = "rm -f pixi.lock && pixi install"
+description = "Delete pixi.lock and regenerate it from the manifest"
 
 [tool.pixi.tasks.test]
 cmd = "pytest"

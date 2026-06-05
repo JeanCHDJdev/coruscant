@@ -6,7 +6,7 @@ show_usage() {
     cat <<'EOF'
 Usage: bash setup.sh
 
-Register the default coruscant Jupyter kernel inside the current pixi environment.
+Install coruscant in editable mode and register the default Jupyter kernel.
 EOF
 }
 
@@ -23,6 +23,11 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+echo "Installing coruscant in editable mode..."
+python -m pip install -e "${repo_root}"
 
 echo "Registering Jupyter kernel..."
 env -u PYTHONPATH -u PYTHONSTARTUP -u PYTHONHOME python -m ipykernel install --user --name coruscant --display-name coruscant
