@@ -10,7 +10,8 @@ grid.color:        333331
 axes.facecolor:    1a1a19
 figure.facecolor:  1a1a19
 savefig.facecolor: 1a1a19
-axes.prop_cycle:   cycler('color', ['3987e5', 'd95926', '199e70', 'e66767', '9085e9', '008300', 'd55181', 'c98500'])
+## same hues as the light cycle, lifted for 1a1a19; every pair dE >= 15 (normal), >= 8.5 (colour-blind)
+axes.prop_cycle:   cycler('color', ['3987e5', 'd95926', '24d49e', 'b23675', '7d4fc0', 'd3d660', 'a38093', 'd9a3e0'])
 
 ## matplotlib defaults that are black (invisible on 1a1a19)
 hatch.color:                        f0efec

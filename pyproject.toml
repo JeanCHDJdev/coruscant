@@ -50,7 +50,7 @@ include = ["coruscant*"]
 
 # matplotlib styles ship with non-editable (git) installs
 [tool.setuptools.package-data]
-"coruscant.plots" = ["styles/*.mplstyle"]
+"coruscant.plots" = ["styles/*.mplstyle", "fonts/*.ttf", "fonts/OFL.txt", "fonts/FONTLOG.md"]
 
 [tool.pixi.workspace]
 channels = ["conda-forge"]

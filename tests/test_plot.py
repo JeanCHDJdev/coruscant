@@ -11,11 +11,13 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import pytest
+from fontTools.ttLib import TTFont
+from matplotlib import font_manager
 from matplotlib.colors import to_hex
 from matplotlib.image import imread
 
 import coruscant.plots.plot as plot_module
-from coruscant.plots import PlotManager, add_subplot_labels
+from coruscant.plots import PlotManager, add_subplot_labels, palette
 
 
 @pytest.fixture(autouse=True)
@@ -127,7 +129,7 @@ def test_plot_settings_applies_light_style() -> None:
     """Default settings come from light.mplstyle."""
     plot_module.plot_settings()
 
-    assert plt.rcParams["font.serif"][0] == "cmr10"
+    assert plt.rcParams["font.serif"][0] == "Coruscant CM Serif"
     assert plt.rcParams["axes.formatter.use_mathtext"]
     assert plt.rcParams["axes.spines.top"] and plt.rcParams["xtick.top"]
     assert to_hex(plt.rcParams["figure.facecolor"]) == "#ffffff"
@@ -141,7 +143,7 @@ def test_plot_settings_dark_layers_on_light() -> None:
     assert to_hex(plt.rcParams["figure.facecolor"]) == "#1a1a19"
     assert to_hex(plt.rcParams["savefig.facecolor"]) == "#1a1a19"
     assert to_hex(plt.rcParams["text.color"]) == "#f0efec"
-    assert plt.rcParams["font.serif"][0] == "cmr10"
+    assert plt.rcParams["font.serif"][0] == "Coruscant CM Serif"
     assert plt.rcParams["xtick.direction"] == "in"
 
 
@@ -185,16 +187,16 @@ def test_make_plot_keeps_explicit_facecolor() -> None:
 
 
 def test_styles_have_eight_colours_and_no_figsize() -> None:
-    """8-colour cycles (C0-C3 unchanged); figure size is left to PlotManager; TrueType fonts in PDFs."""
+    """8-colour cycles (C0-C2 blue, orange, green); figure size is left to PlotManager; TrueType fonts in PDFs."""
     plot_module.plot_settings()
     light = [to_hex(c) for c in plt.rcParams["axes.prop_cycle"].by_key()["color"]]
-    assert light[:4] == ["#2a78d6", "#eb6834", "#1baf7a", "#e34948"] and len(light) == 8
+    assert light[:4] == ["#2a78d6", "#eb6834", "#1baf7a", "#c42d82"] and len(light) == 8
     assert list(plt.rcParams["figure.figsize"]) == list(matplotlib.rcParamsDefault["figure.figsize"])
     assert plt.rcParams["pdf.fonttype"] == 42 and plt.rcParams["savefig.dpi"] == 300
 
     plot_module.plot_settings(dark=True)
     dark = [to_hex(c) for c in plt.rcParams["axes.prop_cycle"].by_key()["color"]]
-    assert dark[:4] == ["#3987e5", "#d95926", "#199e70", "#e66767"] and len(dark) == 8
+    assert dark[:4] == ["#3987e5", "#d95926", "#24d49e", "#b23675"] and len(dark) == 8
     for key in ("hatch.color", "patch.edgecolor", "boxplot.boxprops.color", "boxplot.flierprops.markeredgecolor"):
         assert to_hex(plt.rcParams[key]) == "#f0efec"
 
@@ -251,8 +253,79 @@ def test_saved_pdf_embeds_truetype_fonts() -> None:
     assert b"/Type3" not in data and b"/CIDFontType2" in data
 
 
-def test_non_ascii_glyphs_fall_back_from_cmr10() -> None:
-    """Glyphs missing from cmr10 come from STIX instead of rendering as boxes."""
+@pytest.mark.parametrize("dark", [False, True])
+def test_colour_cycle_pairs_are_distinct(dark: bool) -> None:
+    """Every pair of the 8 cycle colours clears the normal-vision and colour-blind Delta E floors."""
+    plot_module.plot_settings(dark=dark)
+    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+
+    normal, cvd = palette.min_pair_distances(colors)
+
+    assert normal >= palette.NORMAL_FLOOR and cvd >= palette.CVD_FLOOR
+
+
+def test_delta_e_reference_values() -> None:
+    """OKLab Delta E: zero for identical colours, 100 for black-white; the old orange/red pair is under the floor."""
+    assert palette.delta_e("ffffff", "#ffffff") == pytest.approx(0.0)
+    assert palette.delta_e("black", "white") == pytest.approx(100.0, abs=0.01)
+    assert palette.delta_e("eb6834", "e34948") < palette.NORMAL_FLOOR
+
+
+def test_serif_font_maps_ascii_symbols() -> None:
+    """The style's text font draws < > _ | { } \\ " as themselves (cmr10's OT1 layout swaps them)."""
+    plot_module.plot_settings()
+    path = font_manager.findfont(font_manager.FontProperties(family=["serif"]), fallback_to_default=False)
+    cmap = TTFont(path).getBestCmap()
+
+    assert Path(path).parent == plot_module.FONT_DIR
+    expected = {
+        "<": "less",
+        ">": "greater",
+        "_": "underscore",
+        "|": "bar",
+        "{": "braceleft",
+        "}": "braceright",
+        "\\": "backslash",
+        '"': "quotedbl",
+    }
+    assert {ch: cmap.get(ord(ch)) for ch in expected} == expected
+
+
+@pytest.mark.parametrize(
+    ("weight", "style", "suffix"),
+    [
+        ("normal", "normal", "regular"),
+        ("bold", "normal", "bold"),
+        ("normal", "italic", "italic"),
+        ("bold", "italic", "bold-italic"),
+    ],
+)
+def test_bold_and_italic_resolve_to_their_own_files(weight: str, style: str, suffix: str) -> None:
+    """Bold and italic text use the matching bundled face, not the regular one."""
+    plot_module.plot_settings()
+    prop = font_manager.FontProperties(family=["serif"], weight=weight, style=style)
+
+    assert Path(font_manager.findfont(prop)).name == f"coruscant-cm-serif-{suffix}.ttf"
+
+
+def test_symbols_render_and_embed_as_truetype() -> None:
+    """Plain-text symbols render without warnings; the bundled font is embedded as TrueType in PDFs."""
+    output_dir = _out_dir("test_symbols_render_and_embed_as_truetype")
+    manager = PlotManager(root=str(output_dir), overwrite=True)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with manager.make_plot("symbols", figsize=(4, 2), formats="pdf") as (fig, ax):
+            ax.set_xlabel("S/N > 5, z < 2, Z_BEST | {x}")
+            ax.set_title("bold", fontweight="bold")
+
+    data = (output_dir / "symbols.pdf").read_bytes()
+    assert b"CoruscantCMSerif-Regular" in data and b"CoruscantCMSerif-Bold" in data
+    assert b"/FontFile2" in data and b"/FontFile3" not in data
+
+
+def test_non_ascii_glyphs_fall_back_to_stix() -> None:
+    """Glyphs missing from the serif font (≥) come from STIX instead of rendering as boxes."""
     plot_module.plot_settings()
     fig, ax = plt.subplots(figsize=(3, 1))
     ax.set_xlabel("[Å] ≥ 2, 3×10, 5 μm, 1–2")

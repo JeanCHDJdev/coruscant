@@ -10,15 +10,30 @@ from pathlib import Path
 from contextlib import contextmanager
 from functools import lru_cache
 from typing import Optional, Dict, Any, Tuple, Union
-from matplotlib import cbook
+from matplotlib import cbook, font_manager
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.text import Text
 
 STYLE_DIR = Path(__file__).resolve().parent / "styles"
+FONT_DIR = Path(__file__).resolve().parent / "fonts"
 
 # pdf.fonttype 42 subsets cmr10 with fontTools, which warns on its old head timestamps at every save
 logging.getLogger("fontTools.ttLib.tables._h_e_a_d").setLevel(logging.ERROR)
+
+
+def register_fonts() -> None:
+    """
+    Register the bundled "Coruscant CM Serif" fonts (Computer Modern with a Unicode cmap, see fonts/FONTLOG.md)
+    with matplotlib. Runs at import; registration is per process.
+    """
+    known = {entry.fname for entry in font_manager.fontManager.ttflist}
+    for path in sorted(FONT_DIR.glob("*.ttf")):
+        if str(path) not in known:
+            font_manager.fontManager.addfont(str(path))
+
+
+register_fonts()
 
 
 def style_path(name: str) -> Path:

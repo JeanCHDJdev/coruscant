@@ -2,12 +2,14 @@
 ##   plt.style.use([style_path("light"), style_path("dark")])
 ## Colours are written without "#" because "#" starts a comment in style files.
 
-## ---- Computer Modern text and maths; STIX fills in any glyph cmr10 lacks
-## fallback only runs across font.family entries: STIX supplies the glyphs cmr10 lacks (Å, ≥, ×, μ, –)
+## ---- Computer Modern text and maths
+## Coruscant CM Serif = CMU Serif bundled with coruscant (registered on import). cmr10 is the fallback without
+## coruscant; its TeX OT1 layout draws < > _ | { } \ " as other glyphs.
+## fallback only runs across font.family entries: STIX supplies the glyphs the serif lacks (≥, ...)
 font.family:                 serif, STIXGeneral, DejaVu Serif
-font.serif:                  cmr10, STIXGeneral, DejaVu Serif
+font.serif:                  Coruscant CM Serif, cmr10, STIXGeneral, DejaVu Serif
 mathtext.fontset:            cm
-axes.formatter.use_mathtext: True    # cmr10 has no minus sign; mathtext does
+axes.formatter.use_mathtext: True    # tick labels in cm maths, as in the axis labels
 font.size:                   15
 axes.labelsize:              17
 xtick.labelsize:             14
@@ -60,8 +62,9 @@ lines.solid_capstyle:        round
 axes.facecolor:              ffffff
 figure.facecolor:            ffffff
 savefig.facecolor:           ffffff
-## 8 colours, C0-C3 unchanged; C1/C3 (orange/red) are close: add a marker or linestyle when both appear
-axes.prop_cycle:             cycler('color', ['2a78d6', 'eb6834', '1baf7a', 'e34948', '6250d6', '008300', 'e87ba4', 'eda100'])
+## blue orange green magenta purple olive plum lilac; every pair OKLab dE >= 16 (normal), >= 8.7 (colour-blind),
+## checked by coruscant.plots.palette (tests/test_plot.py)
+axes.prop_cycle:             cycler('color', ['2a78d6', 'eb6834', '1baf7a', 'c42d82', '5a32bc', '5d6b11', '7a3b52', 'ba80be'])
 image.cmap:                  plasma
 
 ## ---- Print resolution, TrueType fonts in PDF/PS; figure size comes from PlotManager / make_plot(figsize)

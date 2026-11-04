@@ -35,6 +35,9 @@ pixi run python -m ipykernel install --user --name coruscant --display-name "cor
 ------------
 `PlotManager` applies the coruscant style (`coruscant/plots/styles/light.mplstyle`); `dark=True` adds the dark colour
 layer (`dark.mplstyle`). Without a manager: `plt.style.use(style_paths(dark=False))`.
+Text font: "Coruscant CM Serif" (Computer Modern Unicode, bundled in `coruscant/plots/fonts`, registered on import,
+rebuilt by `scripts/build_fonts.py`), so `<`, `>`, `_`, `|`, `{}` work in plain-text labels. Every pair of the 8 cycle
+colours is distinct for normal and colour-blind vision (`coruscant.plots.palette`, checked in the tests).
 
 ```python
 from coruscant.plots import PlotManager

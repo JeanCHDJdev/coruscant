@@ -1,12 +1,14 @@
 """Example figures in the coruscant light and dark styles, and a side-by-side HTML page.
 
     module load texlive/2024   # optional, for the usetex figure
-    pixi run python scripts/style_gallery.py  ->  docs/style/{light,dark}/<name>.{png,pdf}, docs/style/index.html
+    pixi run python scripts/style_gallery.py [--out DIR]  ->  DIR/{light,dark}/<name>.{png,pdf}, DIR/index.html
+                                                          (default DIR = docs/style)
 
 Every figure goes through PlotManager. Hard-coded "k" / grey appear where repos use them, to show what dark mode
 does to them.
 """
 
+import argparse
 from pathlib import Path
 
 import matplotlib
@@ -31,7 +33,8 @@ SECTIONS = {
 CAPTIONS = {
     "baseline": "A plain <code>make_plot</code> call with the manager defaults (10 x 8 in): errorbars, a line, "
     "axis labels, legend.",
-    "cycle": "Colour cycle C0-C7, all distinct. C8 wraps back to C0.",
+    "cycle": "Colour cycle C0-C7: every pair OKLab Delta E >= 15 for normal vision and >= 8 for simulated "
+    "protan / deutan / tritan vision (<code>coruscant.plots.palette</code>, enforced by the tests). C8 wraps back to C0.",
     "errorbars": "Data vs model: errorbars, model band, grey scale-cut shading. Data A and the zero line use "
     'hard-coded <code>color="k"</code>, the shading <code>"0.9"</code>: dark mode cannot fix those.',
     "loglog": "Log-log spectra with minor ticks; mathtext labels in Computer Modern.",
@@ -40,8 +43,7 @@ CAPTIONS = {
     "gap), <code>add_labels=True</code>.",
     "inset": "Inset zoom (<code>ax.inset_axes</code> + <code>indicate_inset_zoom</code>) and arrow annotations. "
     "The inset gets <code>tick_params(labelsize=11)</code> and no grid; style sizes are too big for a small inset. "
-    "TeX commands go inside math (<code>[$\\mathrm{\\AA}$]</code>): cmr10 draws a literal backslash in plain "
-    "text as a curly quote.",
+    "TeX commands such as <code>\\AA</code> only work inside math (<code>[$\\mathrm{\\AA}$]</code>), or type Å.",
     "secondary": "Secondary top axis (<code>ax.secondary_xaxis</code>, lookback time from astropy Planck18). The "
     "style draws ticks on all four sides, so the primary top ticks are switched off "
     "(<code>tick_params(which='both', top=False)</code>), otherwise they double the secondary ticks; explicit "
@@ -50,7 +52,7 @@ CAPTIONS = {
     "68/95 % contours of two chains, legend in the empty panel.",
     "labels": "Panel labels in all four corners (<code>add_subplot_labels(..., position=...)</code>), symlog axis "
     "with an arrow annotation, boxplot, legend with title and two columns, fraction in a label, text box with "
-    "plain-text unicode (≥, μ, Å come from STIX: cmr10 lacks them).",
+    "plain-text symbols (&lt; &gt; _ | in the Coruscant CM Serif text font; ≥ comes from STIX).",
     "panels": "<code>add_labels=True</code> on a 2x2 grid: filled + hatched histograms, scatter, step CDFs, "
     "categorical bars. Labels are anchored by their corner, so they stay inside the frame.",
     "density": "Hexbin and imshow, each with a colorbar (<code>image.cmap = plasma</code>). The manager drops the "
@@ -299,7 +301,7 @@ def fig_labels(pm: PlotManager, rng: np.random.Generator) -> None:
         ax_d.text(
             0.95,
             0.95,
-            "N = 12,345\nNMAD = 0.014\nz ≥ 2, 5 μm, 4000 Å",
+            "N = 12,345, S/N > 5\nZ_BEST < 2 | {spec}\nz ≥ 2, 5 μm, 4000 Å",
             transform=ax_d.transAxes,
             ha="right",
             va="top",
@@ -436,7 +438,8 @@ pm = PlotManager(root="figures/dark/", dark=True)             # dark
 with pm.make_plot("name", figsize=(8, 5.5), formats=["pdf", "png"]) as (fig, ax):
     ...
 plt.style.use(style_paths(dark=False))                        # without a manager</pre>
-<p>Colour cycle (C0-C3 unchanged from the 4-colour version; C1 and C3 are close, add a marker or linestyle when both appear):</p>
+<p>Colour cycle (every pair distinct for normal and colour-blind vision). Text font: Coruscant CM Serif
+(Computer Modern Unicode bundled with coruscant), mathtext in Computer Modern.</p>
 {swatches}
 <div class="toggle"><button data-mode="both" class="on">both</button><button data-mode="light">light</button><button data-mode="dark">dark</button></div>
 {''.join(blocks)}
@@ -454,6 +457,10 @@ plt.style.use(style_paths(dark=False))                        # without a manage
 
 
 def main() -> None:
+    global OUT
+    parser = argparse.ArgumentParser(description="coruscant style gallery")
+    parser.add_argument("--out", type=Path, default=OUT, help="output directory (default docs/style)")
+    OUT = parser.parse_args().out
     usetex_ok, reason = verify_usetex()
     for dark in (False, True):
         root = str(OUT / ("dark" if dark else "light"))
