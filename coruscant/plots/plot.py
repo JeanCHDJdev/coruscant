@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import logging
 import warnings
 import os
 import shutil
@@ -9,8 +10,53 @@ from pathlib import Path
 from contextlib import contextmanager
 from functools import lru_cache
 from typing import Optional, Dict, Any, Tuple, Union
+from matplotlib import cbook
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
+from matplotlib.text import Text
+
+STYLE_DIR = Path(__file__).resolve().parent / "styles"
+
+# pdf.fonttype 42 subsets cmr10 with fontTools, which warns on its old head timestamps at every save
+logging.getLogger("fontTools.ttLib.tables._h_e_a_d").setLevel(logging.ERROR)
+
+
+def style_path(name: str) -> Path:
+    """
+    Path of a coruscant matplotlib style file.
+
+    Parameters
+    ----------
+    name : str
+        Style name, ``"light"`` (full style) or ``"dark"`` (colour layer, load on top of ``"light"``).
+
+    Returns
+    -------
+    Path
+        ``<package>/plots/styles/<name>.mplstyle``.
+    """
+    path = STYLE_DIR / f"{name}.mplstyle"
+    if not path.is_file():
+        raise FileNotFoundError(f"No coruscant style {name!r} in {STYLE_DIR}")
+    return path
+
+
+def _hide_grid_under_images(fig: Figure) -> None:
+    # gridlines (zorder 0.5, axes.axisbelow) are drawn over zorder-0 imshow images
+    for ax in fig.axes:
+        if ax.images:
+            ax.grid(False)
+
+
+def style_paths(dark: bool = False) -> list:
+    """
+    Style files in load order for ``plt.style.use``: light, then the dark colour layer if ``dark``.
+
+    Examples
+    --------
+    >>> plt.style.use(style_paths(dark=True))  # coruscant dark style without a PlotManager
+    """
+    return [style_path("light")] + ([style_path("dark")] if dark else [])
 
 
 @lru_cache(maxsize=None)
@@ -64,44 +110,24 @@ def verify_usetex(
     return True, None
 
 
-def plot_settings(custom_settings: Optional[Dict[str, Any]] = None):
+def plot_settings(custom_settings: Optional[Dict[str, Any]] = None, dark: bool = False):
     """
-    Set up consistent plot settings for all figures.
+    Set up consistent plot settings for all figures (global rcParams).
+
+    Resets matplotlib to its defaults, loads ``styles/light.mplstyle`` (plus ``styles/dark.mplstyle`` if ``dark``),
+    then applies ``custom_settings`` on top.
 
     Parameters
     ----------
     custom_settings : dict, optional
-        Custom rcParams to override defaults, if needed.
+        Custom rcParams to override the style, if needed.
+    dark : bool
+        Use the dark colour layer (dark background, light text). Default is False.
     """
-    # reload rcParams defaults
     plt.rcdefaults()
+    plt.style.use([str(path) for path in style_paths(dark)])
 
-    # apply new default settings (default settings for paper plots)
-    default_settings = {
-        "font.family": "serif",
-        "font.serif": ["Times New Roman", "Times", "DejaVu Serif"],
-        "font.size": 14,
-        "axes.labelsize": 16,
-        "axes.titlesize": 18,
-        "xtick.labelsize": 14,
-        "ytick.labelsize": 14,
-        "legend.fontsize": 14,
-        "text.usetex": False,
-        "xtick.direction": "in",
-        "ytick.direction": "in",
-        "xtick.major.size": 6,
-        "ytick.major.size": 6,
-        "xtick.minor.size": 3,
-        "ytick.minor.size": 3,
-        "xtick.top": True,
-        "ytick.right": True,
-        "figure.dpi": 300,
-        "axes.grid": True,
-        "grid.alpha": 0.5,
-    }
-
-    if custom_settings:
-        default_settings.update(custom_settings)
+    default_settings = dict(custom_settings or {})
 
     if default_settings.get("text.usetex", False):
         latex_preamble = default_settings.get("text.latex.preamble")
@@ -143,9 +169,10 @@ class PlotManager:
         overwrite: bool = False,
         show: bool = False,
         custom_settings: Optional[Dict[str, Any]] = None,
+        dark: bool = False,
     ):
         """
-        Initialize the PlotManager.
+        Initialize the PlotManager and apply the coruscant style to the global rcParams.
 
         Parameters
         ----------
@@ -161,7 +188,10 @@ class PlotManager:
         show : bool
             Default behavior for displaying plots interactively, for example in Jupyter notebooks.
         custom_settings : dict, optional
-            Custom rcParams to override defaults.
+            Custom rcParams to override the style.
+        dark : bool
+            Dark style (light style + dark colour layer). Default is False. The style is global: the last
+            PlotManager created (or plot_settings call) sets it for every later figure.
         """
         self.root = Path(root)
         self.default_figsize = default_figsize
@@ -169,6 +199,7 @@ class PlotManager:
         self.overwrite = overwrite
         self.show = show
         self.custom_settings = custom_settings or {}
+        self.dark = dark
 
         self.root.mkdir(parents=True, exist_ok=True)
 
@@ -177,7 +208,7 @@ class PlotManager:
             raise PermissionError(f"Cannot write to directory: {self.root}")
 
         # apply plot settings
-        plot_settings(custom_settings)
+        plot_settings(custom_settings, dark=dark)
 
     @contextmanager
     def make_plot(
@@ -188,7 +219,7 @@ class PlotManager:
         formats: Union[str, list] = "png",
         tight_layout: bool = True,
         bbox_inches: str = "tight",
-        facecolor: str = "white",
+        facecolor: Optional[str] = None,
         nrows: int = 1,
         ncols: int = 1,
         custom_layout: bool = False,
@@ -214,8 +245,8 @@ class PlotManager:
             Whether to use tight_layout(). Default is True.
         bbox_inches : str
             bbox_inches parameter for savefig. Default is 'tight'.
-        facecolor : str
-            Face color for the figure. Default is 'white'.
+        facecolor : str, optional
+            Figure and saved-file background. Default None uses the style (white, or 1a1a19 if dark).
         nrows, ncols : int
             Number of subplot rows and columns. Default is 1 for both.
         custom_layout : bool
@@ -226,6 +257,10 @@ class PlotManager:
             Position of the labels ('upper left', 'upper right', etc.). Default is 'upper left'.
         **subplot_kwargs
             Additional arguments passed to plt.subplots()
+
+        Notes
+        -----
+        Before saving, gridlines are turned off on axes holding an ``imshow`` image (they would be drawn over it).
 
         Yields
         ------
@@ -275,12 +310,15 @@ class PlotManager:
                         f"Figure {file_path} already exists. Set overwrite=True in PlotManager to overwrite it."
                     )
 
+        # None -> figure.facecolor / savefig.facecolor from the style
+        face_kw = {} if facecolor is None else {"facecolor": facecolor}
+
         fig, ax = plt.subplots(
             nrows=nrows,
             ncols=ncols,
             figsize=figsize,
             dpi=dpi,
-            facecolor=facecolor,
+            **face_kw,
             **subplot_kwargs,
         )
 
@@ -295,6 +333,7 @@ class PlotManager:
             try:
                 yield fig
 
+                _hide_grid_under_images(fig)
                 if tight_layout:
                     try:
                         fig.tight_layout()
@@ -307,8 +346,8 @@ class PlotManager:
                         file_path,
                         bbox_inches=bbox_inches,
                         dpi=dpi,
-                        facecolor=facecolor,
                         edgecolor="none",
+                        **face_kw,
                     )
                     saved_paths.append(file_path)
 
@@ -324,6 +363,7 @@ class PlotManager:
                 if add_labels and (nrows > 1 or ncols > 1):
                     add_subplot_labels(ax, position=label_position)
 
+                _hide_grid_under_images(fig)
                 if tight_layout:
                     fig.tight_layout()
 
@@ -333,8 +373,8 @@ class PlotManager:
                         file_path,
                         bbox_inches=bbox_inches,
                         dpi=dpi,
-                        facecolor=facecolor,
                         edgecolor="none",
+                        **face_kw,
                     )
                     saved_paths.append(file_path)
 
@@ -426,6 +466,7 @@ class PlotManager:
                     f"Figure {file_path} already exists. Set overwrite=True in PlotManager to overwrite it."
                 )
 
+        _hide_grid_under_images(plt.gcf())
         saved_paths = []
         for file_path in file_paths:
             plt.savefig(file_path, **kwargs)
@@ -450,7 +491,8 @@ def add_subplot_labels(
     labels : list, optional
         Custom labels (defaults to alphabetical)
     position : str
-        Position of the label ('upper left', 'upper right', etc.)
+        Position of the label ('upper left', 'upper right', 'lower left', 'lower right'); the label is anchored
+        by that corner, so it stays inside the panel.
     **text_kwargs
         Additional arguments passed to ax.text()
     """
@@ -459,19 +501,27 @@ def add_subplot_labels(
     if labels is None:
         labels = [f"({chr(97 + i)})" for i in range(len(axes_flat))]
 
+    # (x, y, ha, va) in axes coordinates
     position_map = {
-        "upper left": (0.05, 0.95),
-        "upper right": (0.95, 0.95),
-        "lower left": (0.05, 0.05),
-        "lower right": (0.95, 0.05),
+        "upper left": (0.04, 0.96, "left", "top"),
+        "upper right": (0.96, 0.96, "right", "top"),
+        "lower left": (0.04, 0.04, "left", "bottom"),
+        "lower right": (0.96, 0.04, "right", "bottom"),
     }
 
-    xy = position_map.get(position, (0.05, 0.95))
+    x, y, ha, va = position_map.get(position, position_map["upper left"])
+    xy = (x, y)
 
-    text_kw = {"transform": None, "fontsize": 16, "fontweight": "bold"}
-    text_kw.update(text_kwargs)
+    text_kw = {
+        "transform": None,
+        "fontsize": 16,
+        "fontweight": "bold",
+        "horizontalalignment": ha,
+        "verticalalignment": va,
+    }
+    text_kw.update(cbook.normalize_kwargs(text_kwargs, Text))
 
     for ax, label in zip(axes_flat, labels):
-        if text_kw["transform"] is None:
-            text_kw["transform"] = ax.transAxes
-        ax.text(xy[0], xy[1], label, **text_kw)
+        # each panel's own axes coordinates unless the caller passed a transform
+        kw = {**text_kw, "transform": text_kw["transform"] or ax.transAxes}
+        ax.text(xy[0], xy[1], label, **kw)

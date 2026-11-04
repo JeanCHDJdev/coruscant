@@ -1,0 +1,23 @@
+## Dark colours only: load on top of light.mplstyle, never alone (PlotManager(dark=True) does this):
+##   plt.style.use([style_path("light"), style_path("dark")])
+
+text.color:        f0efec
+axes.labelcolor:   f0efec
+axes.edgecolor:    f0efec
+xtick.color:       f0efec
+ytick.color:       f0efec
+grid.color:        333331
+axes.facecolor:    1a1a19
+figure.facecolor:  1a1a19
+savefig.facecolor: 1a1a19
+axes.prop_cycle:   cycler('color', ['3987e5', 'd95926', '199e70', 'e66767', '9085e9', '008300', 'd55181', 'c98500'])
+
+## matplotlib defaults that are black (invisible on 1a1a19)
+hatch.color:                        f0efec
+patch.edgecolor:                    f0efec
+boxplot.boxprops.color:             f0efec
+boxplot.whiskerprops.color:         f0efec
+boxplot.capprops.color:             f0efec
+boxplot.flierprops.color:           f0efec
+boxplot.flierprops.markeredgecolor: f0efec
+legend.edgecolor:                   383835

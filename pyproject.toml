@@ -48,6 +48,10 @@ exclude = '''
 where = ["."]
 include = ["coruscant*"]
 
+# matplotlib styles ship with non-editable (git) installs
+[tool.setuptools.package-data]
+"coruscant.plots" = ["styles/*.mplstyle"]
+
 [tool.pixi.workspace]
 channels = ["conda-forge"]
 platforms = ["linux-64"]

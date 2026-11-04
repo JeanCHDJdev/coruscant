@@ -31,6 +31,22 @@ For manual kernel registration, use:
 pixi run python -m ipykernel install --user --name coruscant --display-name "coruscant"
 ```
 
+### Figures:
+------------
+`PlotManager` applies the coruscant style (`coruscant/plots/styles/light.mplstyle`); `dark=True` adds the dark colour
+layer (`dark.mplstyle`). Without a manager: `plt.style.use(style_paths(dark=False))`.
+
+```python
+from coruscant.plots import PlotManager
+
+pm = PlotManager(root="figures/", overwrite=True)  # dark=True for dark slides
+with pm.make_plot("name", figsize=(8, 5.5), formats=["pdf", "png"]) as (fig, ax):
+    ax.plot(x, y)
+```
+
+Example gallery (light vs dark, insets, ratio panels, corner plots, panel labels, usetex):
+`pixi run python scripts/style_gallery.py` -> `docs/style/index.html`
+
 ### Format:
 -----------
 Coruscant provides Black-based formatting tasks.

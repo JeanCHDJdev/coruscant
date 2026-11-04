@@ -1,0 +1,70 @@
+## coruscant default style (PlotManager / plot_settings). Dark variant = this file + dark.mplstyle:
+##   plt.style.use([style_path("light"), style_path("dark")])
+## Colours are written without "#" because "#" starts a comment in style files.
+
+## ---- Computer Modern text and maths; STIX fills in any glyph cmr10 lacks
+## fallback only runs across font.family entries: STIX supplies the glyphs cmr10 lacks (Å, ≥, ×, μ, –)
+font.family:                 serif, STIXGeneral, DejaVu Serif
+font.serif:                  cmr10, STIXGeneral, DejaVu Serif
+mathtext.fontset:            cm
+axes.formatter.use_mathtext: True    # cmr10 has no minus sign; mathtext does
+font.size:                   15
+axes.labelsize:              17
+xtick.labelsize:             14
+ytick.labelsize:             14
+legend.fontsize:             13
+text.color:                  000000
+axes.labelcolor:             000000
+
+## ---- Boxed axes, inward ticks on all four sides, minor ticks
+axes.edgecolor:              000000
+axes.linewidth:              1.1
+axes.spines.top:             True
+axes.spines.right:           True
+xtick.direction:             in
+ytick.direction:             in
+xtick.top:                   True
+ytick.right:                 True
+xtick.minor.visible:         True
+ytick.minor.visible:         True
+xtick.major.size:            7
+ytick.major.size:            7
+xtick.minor.size:            3.5
+ytick.minor.size:            3.5
+xtick.major.width:           1.0
+ytick.major.width:           1.0
+xtick.minor.width:           0.8
+ytick.minor.width:           0.8
+xtick.color:                 000000
+ytick.color:                 000000
+xtick.major.pad:             6
+ytick.major.pad:             6
+
+## ---- Light major grid behind the data
+axes.grid:                   True
+axes.grid.which:             major
+grid.color:                  e4e4e4
+grid.linewidth:              0.8
+axes.axisbelow:              True
+
+## ---- Frameless, compact legends
+legend.frameon:              False
+legend.handlelength:         1.6
+legend.handletextpad:        0.5
+legend.columnspacing:        1.1
+legend.labelspacing:         0.35
+
+## ---- Lines, colours, background
+lines.linewidth:             1.9
+lines.solid_capstyle:        round
+axes.facecolor:              ffffff
+figure.facecolor:            ffffff
+savefig.facecolor:           ffffff
+## 8 colours, C0-C3 unchanged; C1/C3 (orange/red) are close: add a marker or linestyle when both appear
+axes.prop_cycle:             cycler('color', ['2a78d6', 'eb6834', '1baf7a', 'e34948', '6250d6', '008300', 'e87ba4', 'eda100'])
+image.cmap:                  plasma
+
+## ---- Print resolution, TrueType fonts in PDF/PS; figure size comes from PlotManager / make_plot(figsize)
+savefig.dpi:                 300
+pdf.fonttype:                42
+ps.fonttype:                 42
