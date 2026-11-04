@@ -55,14 +55,11 @@ class Measurement:
 
         if self.value.shape != self.error.shape:
             raise ValueError(
-                f"value and error must have the same shape, "
-                f"got {self.value.shape} and {self.error.shape}"
+                f"value and error must have the same shape, " f"got {self.value.shape} and {self.error.shape}"
             )
         if np.any(self.error < 0):
             bad = self.error[self.error < 0]
-            raise ValueError(
-                f"error must be non-negative everywhere; found negative values: {bad}"
-            )
+            raise ValueError(f"error must be non-negative everywhere; found negative values: {bad}")
         if np.any(~np.isfinite(self.error)):
             raise ValueError("error contains NaN or Inf values")
         if np.any(~np.isfinite(self.value)):
@@ -121,14 +118,9 @@ class Measurement:
         # δz = sqrt((δx/y)² + (x·δy/y²)²)
         if isinstance(other, Measurement):
             if np.any(other.value == 0):
-                raise ErrorPropagationError(
-                    "Division by a Measurement whose value is zero is undefined."
-                )
+                raise ErrorPropagationError("Division by a Measurement whose value is zero is undefined.")
             val = self.value / other.value
-            err = np.sqrt(
-                (self.error / other.value) ** 2
-                + (self.value * other.error / other.value**2) ** 2
-            )
+            err = np.sqrt((self.error / other.value) ** 2 + (self.value * other.error / other.value**2) ** 2)
             return Measurement(val, err)
         other = np.asarray(other, dtype=float)
         if np.any(other == 0):
@@ -139,9 +131,7 @@ class Measurement:
         # z = c/x  =>  ∂z/∂x = -c/x²  =>  δz = |c/x²| · δx = |z/x| · δx
         other = np.asarray(other, dtype=float)
         if np.any(self.value == 0):
-            raise ErrorPropagationError(
-                "Division by a Measurement whose value is zero is undefined."
-            )
+            raise ErrorPropagationError("Division by a Measurement whose value is zero is undefined.")
         val = other / self.value
         err = np.abs(other / self.value**2) * self.error
         return Measurement(val, err)
@@ -155,9 +145,7 @@ class Measurement:
     def __abs__(self) -> Measurement:
         # z = |x|  =>  δz = δx  (derivative is ±1 almost everywhere; undefined at 0)
         if np.any(self.value == 0):
-            raise ErrorPropagationError(
-                "|x| is not differentiable at x=0; error propagation is undefined."
-            )
+            raise ErrorPropagationError("|x| is not differentiable at x=0; error propagation is undefined.")
         return Measurement(np.abs(self.value), self.error.copy())
 
     # ------------------------------------------------------------------ #
@@ -167,25 +155,19 @@ class Measurement:
     def log(self) -> Measurement:
         """Natural logarithm.  z = ln(x)  =>  δz = δx / |x|"""
         if np.any(self.value <= 0):
-            raise ErrorPropagationError(
-                f"log requires strictly positive values; got min={self.value.min()}"
-            )
+            raise ErrorPropagationError(f"log requires strictly positive values; got min={self.value.min()}")
         return Measurement(np.log(self.value), self.error / np.abs(self.value))
 
     def log10(self) -> Measurement:
         """Base-10 logarithm.  z = log10(x)  =>  δz = δx / (|x| · ln 10)"""
         if np.any(self.value <= 0):
-            raise ErrorPropagationError(
-                f"log10 requires strictly positive values; got min={self.value.min()}"
-            )
+            raise ErrorPropagationError(f"log10 requires strictly positive values; got min={self.value.min()}")
         return Measurement(np.log10(self.value), self.error / (np.abs(self.value) * np.log(10)))
 
     def log2(self) -> Measurement:
         """Base-2 logarithm.  z = log2(x)  =>  δz = δx / (|x| · ln 2)"""
         if np.any(self.value <= 0):
-            raise ErrorPropagationError(
-                f"log2 requires strictly positive values; got min={self.value.min()}"
-            )
+            raise ErrorPropagationError(f"log2 requires strictly positive values; got min={self.value.min()}")
         return Measurement(np.log2(self.value), self.error / (np.abs(self.value) * np.log(2)))
 
     def exp(self) -> Measurement:
@@ -196,15 +178,11 @@ class Measurement:
     def sqrt(self) -> Measurement:
         """Square root.  z = sqrt(x)  =>  δz = δx / (2·sqrt(x))"""
         if np.any(self.value < 0):
-            raise ErrorPropagationError(
-                f"sqrt requires non-negative values; got min={self.value.min()}"
-            )
+            raise ErrorPropagationError(f"sqrt requires non-negative values; got min={self.value.min()}")
         val = np.sqrt(self.value)
         # Avoid division by zero at x=0: derivative is infinite there
         if np.any(self.value == 0):
-            raise ErrorPropagationError(
-                "sqrt is not differentiable at x=0; error propagation is undefined."
-            )
+            raise ErrorPropagationError("sqrt is not differentiable at x=0; error propagation is undefined.")
         return Measurement(val, self.error / (2 * val))
 
     def sin(self) -> Measurement:
@@ -219,25 +197,19 @@ class Measurement:
         """Tangent.  z = tan(x)  =>  δz = δx / cos²(x)"""
         cos2 = np.cos(self.value) ** 2
         if np.any(np.isclose(cos2, 0)):
-            raise ErrorPropagationError(
-                "tan is undefined (or divergent) at x = π/2 + nπ."
-            )
+            raise ErrorPropagationError("tan is undefined (or divergent) at x = π/2 + nπ.")
         return Measurement(np.tan(self.value), self.error / cos2)
 
     def arcsin(self) -> Measurement:
         """Arcsine.  z = arcsin(x)  =>  δz = δx / sqrt(1 - x²)"""
         if np.any(np.abs(self.value) >= 1):
-            raise ErrorPropagationError(
-                "arcsin requires |x| < 1; derivative diverges at ±1."
-            )
+            raise ErrorPropagationError("arcsin requires |x| < 1; derivative diverges at ±1.")
         return Measurement(np.arcsin(self.value), self.error / np.sqrt(1 - self.value**2))
 
     def arccos(self) -> Measurement:
         """Arccosine.  z = arccos(x)  =>  δz = δx / sqrt(1 - x²)"""
         if np.any(np.abs(self.value) >= 1):
-            raise ErrorPropagationError(
-                "arccos requires |x| < 1; derivative diverges at ±1."
-            )
+            raise ErrorPropagationError("arccos requires |x| < 1; derivative diverges at ±1.")
         return Measurement(np.arccos(self.value), self.error / np.sqrt(1 - self.value**2))
 
     def arctan(self) -> Measurement:
@@ -264,9 +236,7 @@ class Measurement:
     def relative_error(self) -> np.ndarray:
         """δx / |x|.  Raises if any value is zero."""
         if np.any(self.value == 0):
-            raise ErrorPropagationError(
-                "relative_error is undefined where value == 0."
-            )
+            raise ErrorPropagationError("relative_error is undefined where value == 0.")
         return self.error / np.abs(self.value)
 
     @property
@@ -385,9 +355,7 @@ def _validate_correlation(corr: np.ndarray, n: int) -> None:
         raise ValueError("correlation matrix diagonal entries must all be 1.0")
     if np.any(np.abs(corr) > 1.0 + 1e-10):
         bad = corr[np.abs(corr) > 1.0 + 1e-10]
-        raise ValueError(
-            f"correlation coefficients must lie in [-1, 1]; found: {bad}"
-        )
+        raise ValueError(f"correlation coefficients must lie in [-1, 1]; found: {bad}")
 
 
 def propagate(
@@ -467,8 +435,7 @@ def propagate(
     if partials is not None:
         if len(partials) != n:
             raise ErrorPropagationError(
-                f"Expected {n} partial derivative functions (one per Measurement), "
-                f"got {len(partials)}."
+                f"Expected {n} partial derivative functions (one per Measurement), " f"got {len(partials)}."
             )
         grads = [p(*values) for p in partials]
     else:
