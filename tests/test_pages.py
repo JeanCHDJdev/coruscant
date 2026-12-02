@@ -437,6 +437,33 @@ def test_markdown_renders_tables_and_leaves_math_alone():
 # ---------------------------------------------------------------------------------------------------- browser
 
 
+def test_browser_check_reaches_nested_tabs_and_wide_tables_scroll(tmp_path):
+    """Tab buttons and figures inside hidden nested panes are reached; bare wide tables (pandas to_html) and grid
+    columns do not widen the page on a phone. Skipped without node + playwright + Chromium."""
+    from pathlib import Path
+
+    from coruscant.pages.tools import browser
+
+    browsers = Path(browser._env().get("PLAYWRIGHT_BROWSERS_PATH", "/nonexistent"))
+    if not browser.available() or not any(browsers.glob("chromium*")):
+        pytest.skip("no node / playwright / chromium in this environment")
+    site, figs = _tree(tmp_path)
+    import matplotlib.pyplot as plt
+
+    plt.imsave(figs / "pub.png", np.zeros((40, 80)))  # a real image (the tree holds placeholders)
+    fig = cp.figure(os.path.relpath(figs / "pub.png", site.root), "c")
+    cells = "".join(f"<td>column_{i:02d}_1234567</td>" for i in range(30))
+    wide = f"<table class='dataframe t'><tr>{cells}</tr></table>"  # pandas to_html, not wrapped
+    inner = cp.tabs("fields", [("x", "X", fig), ("y", "Y", fig)])
+    pair = f"<div class='pair'><div>{wide}</div>{fig}</div>"
+    body = cp.tabs("main", [("a", "A", "<p>a</p>"), ("b", "B", inner)]) + wide + pair
+    page = site.publish("n.html", site.page("n.html", "Nested", body, mathjax=False))
+    rep = browser.check(page, tmp_path / "shot_n")
+    assert rep["problems"] == [], rep["problems"]
+    assert rep["tabs"] == 4 and len(rep["clicks"]) == 4 and rep["tabs_skipped"] == []
+    assert rep["interactions"]["zoom"] == {"opened": True, "closed": True} and rep["narrow_overflow"] <= 2
+
+
 def test_gallery_renders_cleanly_in_a_browser(tmp_path):
     """Headless Chromium on the example page: no errors, maths typeset, plots drawn, explorers green, tabs switch,
     fonts loaded. Skipped without node + playwright + a Chromium build (CI); needs network for MathJax / Plotly."""

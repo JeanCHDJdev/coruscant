@@ -1,6 +1,7 @@
 // Headless-browser check of one page (coruscant.pages.tools.browser): load it, wait for MathJax and Plotly, record
-// console / page errors, count rendered maths, plots and explorer consistency lines, click every tab button, sort a
-// table, zoom a figure, open a schematic detail and an anchored fold, load at a phone width; save screenshots.
+// console / page errors, count rendered maths, plots and explorer consistency lines, click every tab button (nested
+// groups: the panes holding it are opened first), sort a table, zoom a figure, open a schematic detail and an anchored
+// fold (visible elements only), load at a phone width; save screenshots.
 // Prints one JSON report on stdout.
 //   NODE_PATH=<env>/lib/node_modules node browser_check.cjs <page.html> <out_prefix> <width>
 const { chromium } = require('playwright');
@@ -45,8 +46,23 @@ const path = require('path');
   // every tab button: the group switches and the URL keeps the choice
   const clicks = [];
   const n = await page.locator('.tabbar button').count();
+  const skipped = [];
   for (let i = 0; i < n; i++) {
     const b = page.locator('.tabbar button').nth(i);
+    // nested groups: open the panes that hold this button first, outermost first
+    await b.evaluate((el) => {
+      const panes = [];
+      for (let p = el.closest('.tabpane'); p; p = p.parentElement ? p.parentElement.closest('.tabpane') : null) panes.unshift(p);
+      for (const p of panes) {
+        if (!p.hidden) continue;
+        const tabs = p.closest('.tabs');
+        const sel = `.tabbar button[data-tab="${p.getAttribute('data-tab')}"]`;
+        const btn = tabs && (tabs.querySelector(':scope > ' + sel) || tabs.querySelector(sel));
+        if (btn) btn.click();
+      }
+    });
+    await page.waitForTimeout(100);
+    if (!(await b.isVisible())) { skipped.push(await b.getAttribute('data-tab')); continue; }
     await b.click();
     await page.waitForTimeout(150);
     clicks.push(await b.evaluate((el) => ({
@@ -55,24 +71,25 @@ const path = require('path');
     })));
   }
   report.clicks = clicks;
+  report.tabs_skipped = skipped;
   // other interactions: sortable header, figure zoom, schematic detail, anchor into a fold
   const it = {};
-  if (await page.locator('table.sortable th').count()) {
-    const th = page.locator('table.sortable th').nth(1);
+  if (await page.locator('table.sortable th:visible').count()) {
+    const th = page.locator('table.sortable:visible').first().locator('th').nth(1);
     const first = () => th.evaluate((el) => { const r = el.closest('table').tBodies[0].rows[0]; return r ? r.textContent : ''; });
     const before = await first();
     await th.click();
     await th.click();
     it.sort = { classed: await th.evaluate((el) => el.classList.contains('asc') || el.classList.contains('desc')), changed: (await first()) !== before };
   }
-  if (await page.locator('figure img').count()) {
-    await page.locator('figure img').first().click();
+  if (await page.locator('figure img:visible').count()) {
+    await page.locator('figure img:visible').first().click();
     const opened = (await page.locator('.crs-lb').count()) === 1;
     await page.keyboard.press('Escape');
     it.zoom = { opened, closed: (await page.locator('.crs-lb').count()) === 0 };
   }
-  if (await page.locator('.crs-flow .box').count()) {
-    const box = page.locator('.crs-flow .box').first();
+  if (await page.locator('.crs-flow .box:visible').count()) {
+    const box = page.locator('.crs-flow .box:visible').first();
     await box.click();
     it.flow = { shown: await page.evaluate(() => Array.from(document.querySelectorAll('.crs-flow-d')).some((d) => !d.hidden)) };
   }

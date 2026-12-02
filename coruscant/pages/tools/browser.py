@@ -74,6 +74,7 @@ def check(page: str | os.PathLike, out_prefix: str | os.PathLike, width: int = 1
     if rep["mathjax_errors"]:
         problems.append(f"{rep['mathjax_errors']} MathJax errors")
     problems += [f"tab {c['tab']} did not switch" for c in rep["clicks"] if not c["on"] or c["tab"] not in c["visible"]]
+    problems += [f"tab {t} cannot be reached" for t in rep.get("tabs_skipped", [])]
     for name, res_ in rep.get("interactions", {}).items():
         problems += [f"{name}: {k} failed" for k, v in res_.items() if v is False]
     if rep.get("narrow_overflow", 0) > 2:
