@@ -10,6 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pytest
 from fontTools.ttLib import TTFont
 from matplotlib import font_manager
@@ -322,6 +323,26 @@ def test_symbols_render_and_embed_as_truetype() -> None:
     data = (output_dir / "symbols.pdf").read_bytes()
     assert b"CoruscantCMSerif-Regular" in data and b"CoruscantCMSerif-Bold" in data
     assert b"/FontFile2" in data and b"/FontFile3" not in data
+
+
+def _ink_at_100_dpi(text: str) -> float:
+    fig = plt.figure(figsize=(4, 0.5), dpi=100)
+    fig.text(0.01, 0.3, text, fontsize=13)
+    fig.canvas.draw()
+    ink = 255 - np.asarray(fig.canvas.buffer_rgba())[..., 0].astype(float)
+    plt.close(fig)
+    return float(ink.sum())
+
+
+def test_text_is_not_autohinted_bold_at_screen_dpi() -> None:
+    """No autohinting of the hint-less bundled font (it drew Z z t bold at 100 dpi): ink within 3 % of unhinted."""
+    plot_module.plot_settings()
+    assert matplotlib.rcParams["text.hinting"] == "no_autohint"
+    text = "SILVER_PHOTOZ Zz tT"
+    styled = _ink_at_100_dpi(text)
+    with plt.rc_context({"text.hinting": "no_hinting"}):
+        unhinted = _ink_at_100_dpi(text)
+    assert abs(styled / unhinted - 1) < 0.03
 
 
 def test_non_ascii_glyphs_fall_back_to_stix() -> None:

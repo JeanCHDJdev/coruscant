@@ -9,6 +9,8 @@
 font.family:                 serif, STIXGeneral, DejaVu Serif
 font.serif:                  Coruscant CM Serif, cmr10, STIXGeneral, DejaVu Serif
 mathtext.fontset:            cm
+## the bundled TTF has no hinting bytecode: FreeType's autohinter (mpl >= 3.11 "default") draws Z z t bold at ~100 dpi
+text.hinting:                no_autohint
 axes.formatter.use_mathtext: True    # tick labels in cm maths, as in the axis labels
 font.size:                   15
 axes.labelsize:              17
