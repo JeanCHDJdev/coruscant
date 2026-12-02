@@ -30,6 +30,12 @@ dev = [
     "flake8",
     "pytest",
 ]
+# coruscant.pages extras: markdown pages (mistune), WOFF2 web fonts (brotli; WOFF without), code highlighting (pygments)
+pages = [
+    "mistune>=3",
+    "brotli",
+    "pygments",
+]
 [tool.black]
 line-length = 120
 target-version = ["py38"]
@@ -51,6 +57,8 @@ include = ["coruscant*"]
 # matplotlib styles ship with non-editable (git) installs
 [tool.setuptools.package-data]
 "coruscant.plots" = ["styles/*.mplstyle", "fonts/*.ttf", "fonts/OFL.txt", "fonts/FONTLOG.md"]
+"coruscant.pages" = ["templates/*.html", "static/*.css", "static/*.js"]
+"coruscant.pages.tools" = ["*.cjs"]
 
 [tool.pixi.workspace]
 channels = ["conda-forge"]
@@ -75,6 +83,9 @@ scikit-learn = "*"
 scipy = "*"
 setuptools = ">=61"
 wheel = "*"
+mistune = ">=3"
+brotli-python = ">=1.2.0,<2"
+playwright = ">=1.65.2,<2"
 
 [tool.pixi.pypi-dependencies]
 coruscant = { path = ".", editable = true, extras = ["dev"] }
